@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>链接修复中转页</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .container { max-width: 800px; margin: 0 auto; }
+        input, button { padding: 10px; margin: 5px; font-size: 16px; }
+        input { width: 70%; border: 1px solid #ccc; }
+        button { background: #007cba; color: white; border: none; cursor: pointer; }
+        button:hover { background: #005a87; }
+        #result { margin-top: 20px; border: 1px solid #ddd; padding: 15px; }
+        .error { color: red; }
+        .success { color: green; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>链接修复中转工具</h1>
+        
+        <div>
+            <input type="url" id="targetUrl" placeholder="请输入需要修复链接的页面URL">
+            <button onclick="fixLinks()">修复链接</button>
+        </div>
+        
+        <div id="result"></div>
+    </div>
+
+    <script>
+        async function fixLinks() {
+            const targetUrl = document.getElementById('targetUrl').value;
+            const resultDiv = document.getElementById('result');
+            
+            if (!targetUrl) {
+                resultDiv.innerHTML = '<p class="error">请输入URL地址</p>';
+                return;
+            }
+            
+            try {
+                resultDiv.innerHTML = '<p>正在加载并修复链接...</p>';
+                
+                // 使用CORS代理绕过跨域限制
+                const proxyUrl = 'https://cors-anywhere.herokuapp.com/';
+                const response = await fetch(proxyUrl + targetUrl);
+                const html = await response.text();
+                
+                // 创建临时DOM元素来解析HTML
+                const parser = new DOMParser();
+                const doc = parser.parseFromString(html, 'text/html');
+                
+                // 修复所有a标签的href
+                const links = doc.querySelectorAll('a[href]');
+                const baseUrl = targetUrl.endsWith('/') ? targetUrl : targetUrl + '/';
+                
+                links.forEach(link => {
+                    let href = link.getAttribute('href');
+                    
+                    // 跳过绝对路径和锚点
+                    if (href.startsWith('http://') || href.startsWith('https://') || href.startsWith('#')) {
+                        return;
+                    }
+                    
+                    // URL解码
+                    try {
+                        href = decodeURIComponent(href);
+                    } catch (e) {
+                        console.warn('URL解码失败:', href);
+                    }
+                    
+                    // 构建正确URL
+                    if (href.startsWith('/')) {
+                        href = href.substring(1);
+                    }
+                    const correctHref = baseUrl + href;
+                    link.setAttribute('href', correctHref);
+                });
+                
+                // 显示修复后的内容
+                resultDiv.innerHTML = `
+                    <p class="success">链接修复完成！共修复 ${links.length} 个链接</p>
+                    <div style="border: 1px solid #ccc; padding: 10px; background: #f9f9f9; margin-top: 10px;">
+                        ${doc.body.innerHTML}
+                    </div>
+                `;
+                
+            } catch (error) {
+                resultDiv.innerHTML = `<p class="error">加载失败: ${error.message}</p>`;
+            }
+        }
+        
+        // 支持直接回车
+        document.getElementById('targetUrl').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                fixLinks();
+            }
+        });
+    </script>
+</body>
+</html>
